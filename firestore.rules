@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 관리자 이메일
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['gritbangjihye@gmail.com'];
+    }
+
+    // 설문: 누구나 읽기(응답 화면), 관리자만 쓰기
+    match /surveys/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 양식: 관리자만
+    match /templates/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // 응답: 열려 있는 설문에만 제출 가능, 조회/삭제는 관리자만
+    match /responses/{id} {
+      allow create: if request.resource.data.surveyId is string
+        && exists(/databases/$(database)/documents/surveys/$(request.resource.data.surveyId))
+        && get(/databases/$(database)/documents/surveys/$(request.resource.data.surveyId)).data.active == true;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}
